@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>BIKKE SOUND</title>
+<style>
+:root{--ink:#171717;--muted:#777;--line:#ececec;--accent:#6557e8;--bg:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+header{position:sticky;top:0;background:#ffffffed;backdrop-filter:blur(14px);z-index:5;border-bottom:1px solid var(--line);padding:16px 18px}
+.brand{font-size:22px;font-weight:850;letter-spacing:-.7px}.brand span{color:var(--accent)}
+main{max-width:760px;margin:auto;padding:20px 16px 120px}.sub{color:var(--muted);font-size:13px;margin:5px 0 20px}
+.panel{border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:20px;box-shadow:0 5px 22px #00000006}
+h2{font-size:17px;margin:0 0 14px}.field{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}
+input{width:100%;border:1px solid #ddd;border-radius:12px;padding:13px;font-size:15px;background:#fff;color:#111;outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #6557e81c}
+button{border:0;border-radius:12px;padding:12px 16px;font-size:14px;font-weight:700;cursor:pointer}
+.primary{background:var(--accent);color:white;width:100%;margin-top:14px}.secondary{background:#f3f3f6;color:#222}
+.row{display:flex;gap:9px;align-items:center}.row button{flex:1}
+.player{background:#f7f7f9;border-radius:18px;padding:15px;margin-bottom:20px}
+.player-top{font-size:12px;color:var(--muted);margin-bottom:8px}
+#nowTitle{font-size:18px;font-weight:800;margin:0 0 12px;overflow-wrap:anywhere}
+#mediaFrame{width:100%;aspect-ratio:16/9;border:0;border-radius:13px;background:#e9e9ed;display:none}
+#mediaAudio{width:100%;display:none}
+#playerHint{font-size:12px;color:var(--muted);margin:10px 0 0}
+.toolbar{display:flex;gap:8px;margin-top:12px}.toolbar button{flex:1}
+.listhead{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 12px}
+.item{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid var(--line)}
+.play{width:42px;height:42px;border-radius:50%;background:#f0efff;color:var(--accent);font-size:17px;flex:none}
+.itemtext{min-width:0;flex:1}.itemtitle{font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.itemurl{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.del{background:#f5f5f5;color:#777;padding:9px 11px}
+.empty{text-align:center;color:#888;padding:28px 8px;font-size:14px}
+footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:11px;color:#888}
+small.note{display:block;color:#777;font-size:11px;line-height:1.55;margin-top:10px}
+</style>
+</head>
+<body>
+<header><div class="brand">BIKKE <span>SOUND</span></div></header>
+<main>
+<p class="sub">お気に入りの音や動画を、自分だけのライブラリに。</p>
+<section class="panel">
+<h2>＋ メディアを登録</h2>
+<label class="field" for="title">好きな名前</label>
+<input id="title" placeholder="例：お気に入りの音">
+<label class="field" for="url">動画・音声のURL</label>
+<input id="url" type="url" placeholder="https://...">
+<button class="primary" id="add">ライブラリに保存</button>
+<small class="note">登録するのはURLと名前です。再生には、対応した公開URLやYouTubeの共有URLを使ってね。</small>
+</section>
+<section class="player">
+<div class="player-top">NOW PLAYING</div>
+<div id="nowTitle">まだ何も再生していません</div>
+<iframe id="mediaFrame" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<audio id="mediaAudio" controls></audio>
+<div class="toolbar">
+<button class="secondary" id="repeat">🔁 リピート OFF</button>
+<button class="secondary" id="stop">■ 停止</button>
+</div>
+<p id="playerHint">ライブラリから再生するものを選んでね。</p>
+</section>
+<div class="listhead"><h2 style="margin:0">マイライブラリ</h2><span id="count" style="font-size:12px;color:#888">0件</span></div>
+<div id="library"><div class="empty">まだ登録がありません。上からURLを追加してね。</div></div>
+</main>
+<footer>BIKKE SOUND · URLライブラリ</footer>
+<script>
+const $=id=>document.getElementById(id);
+let entries=[];
+let repeat=false;
+try{entries=JSON.parse(localStorage.getItem('bikkeSoundEntries')||'[]')}catch(e){entries=[]}
+function save(){localStorage.setItem('bikkeSoundEntries',JSON.stringify(entries));render()}
+function ytId(url){
+ try{const u=new URL(url);if(u.hostname.includes('youtu.be'))return u.pathname.slice(1);if(u.hostname.includes('youtube.com'))return u.searchParams.get('v')||((u.pathname.match(/\/embed\/([^/]+)/)||[])[1]);}catch(e){}return null;
+}
+function render(){
+ $('count').textContent=entries.length+'件';
+ $('library').innerHTML='';
+ if(!entries.length){$('library').innerHTML='<div class="empty">まだ登録がありません。上からURLを追加してね。</div>';return}
+ entries.forEach((e,i)=>{
+  const div=document.createElement('div');div.className='item';
+  const play=document.createElement('button');play.className='play';play.textContent='▶';play.onclick=()=>playEntry(e);
+  const txt=document.createElement('div');txt.className='itemtext';
+  const name=document.createElement('div');name.className='itemtitle';name.textContent=e.title;
+  const url=document.createElement('div');url.className='itemurl';url.textContent=e.url;
+  txt.append(name,url);
+  const del=document.createElement('button');del.className='del';del.textContent='削除';del.onclick=()=>{entries.splice(i,1);save()};
+  div.append(play,txt,del);$('library').append(div);
+ });
+}
+function playEntry(e){
+ const id=ytId(e.url);$('nowTitle').textContent=e.title;
+ $('mediaAudio').pause();$('mediaAudio').removeAttribute('src');$('mediaAudio').style.display='none';
+ $('mediaFrame').style.display='none';$('mediaFrame').src='about:blank';
+ if(id){
+  $('mediaFrame').src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?autoplay=1&playsinline=1'+(repeat?'&loop=1&playlist='+encodeURIComponent(id):'');
+  $('mediaFrame').style.display='block';
+  $('playerHint').textContent='YouTube公式プレイヤーで再生中。繰り返しはプレイヤー側の仕様にも依存します。';
+ }else{
+  $('mediaAudio').src=e.url;$('mediaAudio').style.display='block';
+  $('mediaAudio').loop=repeat;
+  $('mediaAudio').play().catch(()=>{$('playerHint').textContent='このURLは直接再生できない場合があります。音声ファイルのURLか確認してね。'});
+  $('playerHint').textContent='対応する音声ファイルURLを再生します。';
+ }
+}
+$('add').onclick=()=>{
+ const title=$('title').value.trim(),url=$('url').value.trim();
+ if(!title||!url){alert('名前とURLを入力してね。');return}
+ try{new URL(url)}catch(e){alert('URLの形式を確認してね。');return}
+ entries.unshift({title,url});save();$('title').value='';$('url').value='';
+};
+$('repeat').onclick=()=>{repeat=!repeat;$('repeat').textContent=repeat?'🔁 リピート ON':'🔁 リピート OFF';$('mediaAudio').loop=repeat};
+$('stop').onclick=()=>{$('mediaAudio').pause();$('mediaAudio').currentTime=0;$('mediaFrame').src='about:blank';$('mediaFrame').style.display='none';$('mediaAudio').style.display='none';$('nowTitle').textContent='停止中'};
+render();
+</script>
+</body>
+</html>
